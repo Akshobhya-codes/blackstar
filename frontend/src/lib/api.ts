@@ -3,6 +3,12 @@ import type {
   OrbitalResponse, PriceHistory, ProviderStatus, QuotesResponse, Registry, TrackedItem,
 } from '../types'
 
+export type ChatAction =
+  | { type: 'track'; kind: TrackedItem['kind']; ref: string; label?: string }
+  | { type: 'focus'; id: string }
+  | { type: 'run' }
+  | { type: 'view'; view: string }
+
 const TOKEN = import.meta.env.VITE_API_TOKEN as string | undefined
 
 export class ApiError extends Error {
@@ -60,4 +66,6 @@ export const api = {
   run: (id: string) => req<OracleRun>('GET', `/api/oracle/runs/${encodeURIComponent(id)}`),
   agents: () => req<AgentInfo[]>('GET', '/api/agents'),
   executions: () => req<ExecutionRecord[]>('GET', '/api/executions'),
+  chat: (b: { message: string; history: { role: string; content: string }[]; focus_id: string | null; run_id: string | null; view: string }) =>
+    req<{ reply: string; actions: ChatAction[]; model?: string }>('POST', '/api/chat', b),
 }

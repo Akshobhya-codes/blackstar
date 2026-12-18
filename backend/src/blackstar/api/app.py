@@ -317,3 +317,108 @@ def main():
 
 
 _ = uuid
+
+
+# --- assistant chat -----------------------------------------------------------------
+class ChatIn(BaseModel):
+    message: str
+    history: list[dict] = []
+    focus_id: str | None = None
+    run_id: str | None = None
+    view: str | None = None
+
+
+VIEWS = ["DOSS", "MAP", "ORB", "SHOCK", "AUD", "AGT", "CHART", "EXEC", "PROV", "HELP"]
+
+CHAT_SYSTEM = """You are the Blackstar desk assistant inside a Bloomberg-style market-intelligence terminal.
+Explain things in plain English that a non-technical person understands (short sentences, no jargon; if you
+must use a term, explain it in a few words). Ground every statement ONLY in the CONTEXT JSON provided: it is
+exactly what is on the user's screen (tracked items, the current analysis, its sources, satellite readings,
+market data, agent messages). Never invent numbers, prices, sources or events. If something isn't in the
+context, say you don't have it on screen. This is decision support, not financial advice; never promise returns.
+
+You can also operate the terminal by returning actions:
+- {"type":"track","kind":"asset|instrument|region|commodity|theme","ref":"<id from registry>","label":"<name>"}
+- {"type":"focus","id":"<tracked id>"}
+- {"type":"run"}  (run a fresh analysis on the focused item)
+- {"type":"view","view":"DOSS|MAP|ORB|SHOCK|AUD|AGT|CHART|EXEC|PROV|HELP"}
+Use ids exactly as listed in CONTEXT.registry. For a request to track something not in the registry, use kind
+"theme" with a short lowercase ref. Only act when the user asks you to do something.
+
+Return JSON: {"reply": "<markdown-light answer, <= 180 words unless asked for more>", "actions": [ ... ]}"""
+
+
+def _chat_context(body: ChatIn) -> dict:
+    tracked = db.list_tracked()
+    runs = db.list_runs(50)
+    focus = next((t for t in tracked if t.id == body.focus_id), None)
+    run = None
+    rid = body.run_id or next((r["id"] for r in runs if focus and r["focus"] in (focus.id, focus.ref)), None)
+    if rid:
+        run = db.get_run(rid)
+    ctx: dict = {
+        "screen": body.view or "DOSS",
+        "focus": focus.model_dump(mode="json") if focus else None,
+        "tracked": [{"id": t.id, "label": t.label, "kind": t.kind,
+                     "last_call": next((r["decision"] for r in runs if r["focus"] in (t.id, t.ref) and r["decision"]), None)}
+                    for t in tracked],
+        "registry": {"assets": {a.id: a.name for a in ASSETS.values()},
+                     "instruments": {k: v.name for k, v in INSTRUMENTS.items()},
+                     "regions": {k: v.name for k, v in REGIONS.items()},
+                     "commodities": {k: v["name"] if isinstance(v, dict) else getattr(v, "name", k) for k, v in COMMODITIES.items()}},
+    }
+    if run:
+        r = run if isinstance(run, dict) else run.model_dump(mode="json")
+        d = r.get("decision") or {}
+        ctx["analysis"] = {
+            "run_id": r["id"], "finished_at": r.get("finished_at"), "status": r.get("status"),
+            "decision": {k: d.get(k) for k in ("instrument", "direction", "decision", "confidence", "expected_move_pct",
+                                               "edge_estimate", "current_price", "position_limit_usd", "headline",
+                                               "confidence_breakdown")} if d else None,
+            "risk_reasons": (d.get("risk") or {}).get("reasons") if d else None,
+            "theses": [{k: t.get(k) for k in ("stance", "strength", "argument", "invalidation")} for t in r.get("theses", [])],
+            "events": [{"title": e["title"], "when": e["occurred_at"], "source": e["source"]["name"]} for e in r.get("events", [])[:10]],
+            "news": [{"headline": n["headline"], "outlet": n["outlet"], "when": n["published_at"]} for n in r.get("news", [])[:12]],
+            "satellite": [{k: o.get(k) for k in ("asset_id", "method", "status", "observed_at", "tanks_detected", "tanks_measured",
+                                                 "est_fill_fraction", "est_fill_change", "confidence", "caveats")}
+                          for o in r.get("observations", [])[:4]],
+            "market": [{"instrument": m["instrument"], "price": (m.get("quote") or {}).get("price"),
+                        "change_1d_pct": (m.get("quote") or {}).get("change_pct_1d"), "priced_in": m.get("priced_in")}
+                       for m in r.get("market", [])],
+            "marketplace_checks": [{"by": n["produced_by"], "label": n["label"], "detail": (n.get("detail") or "")[:300]}
+                                   for n in r.get("graph", {}).get("nodes", []) if n["produced_by"].startswith("mkt:")],
+            "errors": r.get("errors", [])[:6],
+        }
+    return ctx
+
+
+def _valid_action(a: dict) -> bool:
+    t = a.get("type")
+    if t == "run":
+        return True
+    if t == "view":
+        return a.get("view") in VIEWS
+    if t == "focus":
+        return any(x.id == a.get("id") for x in db.list_tracked())
+    if t == "track":
+        k, ref = a.get("kind"), a.get("ref")
+        ok = {"asset": ASSETS, "instrument": INSTRUMENTS, "region": REGIONS, "commodity": COMMODITIES}
+        return bool(ref) and (k == "theme" or (k in ok and ref in ok[k]))
+    return False
+
+
+@app.post("/api/chat", dependencies=[Depends(require_token)])
+async def chat(body: ChatIn):
+    from ..reasoning.llm import get_llm
+    llm = get_llm()
+    if not llm.configured:
+        raise HTTPException(503, "assistant unavailable: OPENAI_API_KEY not configured")
+    ctx = _chat_context(body)
+    hist = "\n".join(f"{m.get('role', 'user').upper()}: {str(m.get('content', ''))[:600]}" for m in body.history[-8:])
+    res = await llm.json(CHAT_SYSTEM, f"CONTEXT:\n{json.dumps(ctx, default=str)[:24000]}\n\nCONVERSATION SO FAR:\n{hist}\n\nUSER: {body.message}",
+                         max_tokens=900)
+    if res.error or not res.data:
+        raise HTTPException(502, f"assistant error: {res.error}")
+    actions = [a for a in (res.data.get("actions") or []) if isinstance(a, dict) and _valid_action(a)]
+    db.audit("terminal", "assistant_chat", {"message": body.message[:300], "actions": actions})
+    return {"reply": str(res.data.get("reply", "")), "actions": actions, "model": res.model, "ms": round(res.ms)}

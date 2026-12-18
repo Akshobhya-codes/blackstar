@@ -21,6 +21,8 @@ import { HelpView } from './components/HelpView'
 import { OraclePanel } from './components/OraclePanel'
 import { TradeThesisPanel } from './components/TradeThesisPanel'
 import { Dossier } from './components/Dossier'
+import { ChatBox } from './components/ChatBox'
+import type { ChatAction } from './lib/api'
 
 // Default ribbon symbols when nothing is tracked (configuration, not data — quotes still come from the API).
 const DEFAULT_WATCH = ['CL', 'BZ', 'NG', 'RB', 'BTC', 'ETH', 'XLE', 'USO', 'SPY', 'GC', 'UUP', 'VIX']
@@ -180,6 +182,18 @@ export default function App() {
     if ((TABS as string[]).includes(code)) setView(code as View)
   }
 
+  const onChatActions = async (acts: ChatAction[]) => {
+    let target: TrackedItem | null = null
+    for (const a of acts) {
+      if (a.type === 'track') {
+        target = await ensureTracked({ kind: a.kind, ref: a.ref, label: a.label ?? a.ref })
+        if (target) { setFocusId(target.id); setView('DOSS') }
+      } else if (a.type === 'focus') { setFocusId(a.id); setView('DOSS') }
+      else if (a.type === 'view' && (TABS as string[]).includes(a.view)) setView(a.view as View)
+      else if (a.type === 'run') runOracle(target ?? focus)
+    }
+  }
+
   const onAsset = (a: GeoAsset) => onTarget({ kind: 'asset', ref: a.id, label: a.name })
   const onEvent = (e: BEvent) => setSelEvent(e.id)
 
@@ -284,6 +298,7 @@ export default function App() {
         <span className="grow" />
         <span className="dim">TYPE HELP &lt;GO&gt; FOR FUNCTIONS</span>
       </div>
+      <ChatBox focusId={focusId} runId={run?.id ?? null} view={view} onActions={onChatActions} />
       <div className="fbar">
         {TABS.map((t, i) => <button key={t} onClick={() => setView(t)}>F{i + 1} {t}</button>)}
         <button onClick={() => runOracle()} disabled={!focus || running}>▶ ORCL</button>

@@ -15,16 +15,9 @@ export function TickerRibbon({ symbols, onPick }: { symbols: string[]; onPick: (
     )
   }
   const bySym = new Map(q.data.quotes.map((x) => [x.symbol, x]))
-  const items = symbols.map((s) => {
-    const x = bySym.get(s)
-    if (!x) {
-      return (
-        <span className="tk" key={s} title={q.data!.errors[s] ?? 'no quote returned'} onClick={() => onPick(s)}>
-          <span className="tk-s">{s}</span>
-          <span className="tk-na">N/A</span>
-        </span>
-      )
-    }
+  const live = symbols.filter((s) => bySym.has(s))
+  const items = live.map((s) => {
+    const x = bySym.get(s)!
     return (
       <span
         className="tk"

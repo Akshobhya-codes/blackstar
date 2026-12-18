@@ -56,10 +56,11 @@ export function Dossier(props: {
         <button className="primary" disabled={props.running} onClick={props.onRun}>{props.running ? <>RUNNING<span className="blink">_</span></> : '▶ RUN ANALYSIS <GO>'}</button>
       </div>
 
+      <div className="plain">{plainEnglish(focus, run, props.running, stance, split)}</div>
       <div className="doss-g">
         {/* ---------------- 1 CALL ---------------- */}
         <section className="dp dp-call">
-          <header><span className="fk">1</span> THE CALL · WHAT TO DO</header>
+          <header><span className="fk">1</span> THE CALL <span className="hint">what our AI team would do, and how sure it is</span></header>
           {!d && !props.running && <Empty>No analysis yet for this item. Press <b className="warn">RUN ANALYSIS</b>; the agents will build the call live.</Empty>}
           {!d && props.running && <div className="pad warn">Agents working… watch section 5 for live messages.<span className="blink">_</span></div>}
           {d && (
@@ -67,11 +68,11 @@ export function Dossier(props: {
               <div className="call-row">
                 <div className={`call-stance ${stanceCls}`}>{stance}</div>
                 <div className="call-metrics">
-                  <div><span className="lbl">ACTION</span><span className={`decision ${d.decision}`}>{d.decision.toUpperCase()}</span></div>
-                  <div><span className="lbl">CONVICTION</span><b className="lnk">{pct01(d.confidence)}</b></div>
-                  <div><span className="lbl">EXP. MOVE (5D)</span><b className={stanceCls}>{d.expected_move_pct == null ? 'n/a' : `${d.direction === 'short' ? '−' : d.direction === 'long' ? '+' : '±'}${d.expected_move_pct.toFixed(2)}%`}</b></div>
-                  <div><span className="lbl">EDGE AFTER PRICED-IN</span><b>{d.edge_estimate == null ? 'n/a' : `${d.edge_estimate.toFixed(2)}%`}</b></div>
-                  <div><span className="lbl">SIZE LIMIT</span><b>${d.position_limit_usd.toFixed(0)}</b>{d.risk.approved && <span className="dim"> @ {d.risk.max_leverage.toFixed(1)}x</span>}</div>
+                  <div><span className="lbl" title="TRADE = act now · WAIT = promising but not confirmed · REJECT = no edge">ADVICE</span><span className={`decision ${d.decision}`}>{d.decision.toUpperCase()}</span></div>
+                  <div><span className="lbl" title="Combined score from source quality, corroboration, freshness, agreement and market check">HOW SURE</span><b className="lnk">{pct01(d.confidence)}</b></div>
+                  <div><span className="lbl" title="Model estimate: exposure strength × recent volatility">LIKELY MOVE · 5 DAYS</span><b className={stanceCls}>{d.expected_move_pct == null ? 'n/a' : `${d.direction === 'short' ? '−' : d.direction === 'long' ? '+' : '±'}${d.expected_move_pct.toFixed(2)}%`}</b></div>
+                  <div><span className="lbl" title="Part of the expected move the market has NOT already reacted to">ROOM LEFT TO RUN</span><b>{d.edge_estimate == null ? 'n/a' : `${d.edge_estimate.toFixed(2)}%`}</b></div>
+                  <div><span className="lbl" title="Max position the Risk Guardian allows (paper/testnet only)">MAX BET</span><b>${d.position_limit_usd.toFixed(0)}</b>{d.risk.approved && <span className="dim"> @ {d.risk.max_leverage.toFixed(1)}x</span>}</div>
                 </div>
               </div>
               {split != null && (
@@ -101,7 +102,7 @@ export function Dossier(props: {
 
         {/* ---------------- 3 SATELLITE ---------------- */}
         <section className="dp dp-sat">
-          <header><span className="fk">3</span> SATELLITE · {props.orbitalAsset ? props.orbitalAsset.name.toUpperCase() : 'NO STORAGE SITE IN SCOPE'}</header>
+          <header><span className="fk">3</span> SATELLITE <span className="hint">{props.orbitalAsset ? `aerial photos of ${props.orbitalAsset.name}: green rings = tanks we measured, number = % full` : 'no oil-tank site in this item'}</span></header>
           {props.orbitalAsset ? <div className="dp-scroll"><OrbitalView asset={props.orbitalAsset} /></div> : (
             run?.observations.length ? <ObsList run={run} /> : <Empty>This focus has no tank farm or imaged site. Track an oil-storage asset (e.g. Cushing) to see per-tank satellite measurements.</Empty>
           )}
@@ -110,7 +111,7 @@ export function Dossier(props: {
         {/* ---------------- 2 SOURCES ---------------- */}
         <section className="dp dp-src">
           <header>
-            <span className="fk">2</span> SOURCES
+            <span className="fk">2</span> SOURCES <span className="hint">every fact we used, with a link</span>
             <span className="grow" />
             {(['all', 'news', 'physical', 'market', 'agents'] as const).map((k) => (
               <button key={k} className={`mini ${srcTab === k ? 'acc' : ''}`} onClick={() => setSrcTab(k)}>{k}</button>
@@ -121,9 +122,9 @@ export function Dossier(props: {
 
         {/* ---------------- 4 MARKET ---------------- */}
         <section className="dp dp-mkt">
-          <header><span className="fk">4</span> MARKET · {instrument ?? '—'} · IS IT PRICED IN?</header>
+          <header><span className="fk">4</span> MARKET · {instrument ?? '—'} <span className="hint">has the price already moved on this news?</span></header>
           <div className="dp-scroll">
-            <div style={{ height: 170, position: 'relative' }}><ChartView symbol={instrument ?? null} /></div>
+            <div className="dchart"><ChartView symbol={instrument ?? null} /></div>
             {run && run.market.length > 0 && (
               <table className="t">
                 <thead><tr><th>INSTR</th><th className="num">LAST</th><th className="num">1D</th><th className="num">SINCE EVT</th><th className="num">Z</th><th>PRICED IN</th></tr></thead>
@@ -146,16 +147,16 @@ export function Dossier(props: {
 
         {/* ---------------- 5 AGENTS ---------------- */}
         <section className="dp dp-agt">
-          <header><span className="fk">5</span> AGENT DESK · LIVE {props.running && <span className="blink up">●</span>}</header>
+          <header><span className="fk">5</span> AI TEAM · LIVE <span className="hint">our 8 agents (+ bought ones) talking to each other</span> {props.running && <span className="blink up">●</span>}</header>
           <div className="dp-scroll"><AgentFeed run={run} live={props.live} stages={props.stages} running={props.running} /></div>
         </section>
 
         {/* ---------------- 6 CHAIN ---------------- */}
         <section className="dp dp-chain">
-          <header><span className="fk">6</span> CAUSAL CHAIN · EVENT → INFRASTRUCTURE → MARKET</header>
+          <header><span className="fk">6</span> WHY IT MATTERS <span className="hint">event → what it hits → which price moves (▲ up / ▼ down)</span></header>
           <div className="dp-scroll">
             {!run?.exposures.length && <Empty>No mapped exposures yet.</Empty>}
-            {run?.exposures.slice(0, 14).map((x, i) => (
+            {uniqPaths(run?.exposures ?? []).slice(0, 12).map((x, i) => (
               <div key={i} className="chain-row">
                 <span className={x.direction === 'up' ? 'up' : x.direction === 'down' ? 'down' : 'warn'}>{x.direction === 'up' ? '▲' : x.direction === 'down' ? '▼' : '◆'}</span>
                 <span className="chain">{x.path.map((p, j) => <span key={j} style={{ display: 'contents' }}>{j > 0 && <span className="a">→</span>}<span className="n">{p}</span></span>)}</span>
@@ -167,6 +168,25 @@ export function Dossier(props: {
       </div>
     </div>
   )
+}
+
+function plainEnglish(focus: TrackedItem, run: OracleRun | null, running: boolean, stance: string | null, split: number | null): string {
+  if (running) return `🛰  Our AI agents are analysing ${focus.label} right now: scanning disasters & weather, reading the news, checking satellite photos and prices. Results appear below as they arrive.`
+  if (!run?.decision) return `Nothing analysed yet for ${focus.label}. Press RUN ANALYSIS (or ask the assistant at the bottom right) and the agents will build a view in about a minute.`
+  const d = run.decision
+  const tanks = run.observations.find((o) => o.status === 'observed')
+  const bits = [`${run.news.length} news stories`, `${run.events.length} real-world events`]
+  if (tanks) bits.push(`satellite photos of ${tanks.tanks_measured} oil tanks`)
+  const lean = stance === 'BULLISH' ? 'price is more likely to go UP' : stance === 'BEARISH' ? 'price is more likely to go DOWN' : 'there is no clear direction'
+  const advice = { trade: 'so it would place a small, capped trade (paper money)', wait: "so the advice is to WAIT for more confirmation", hedge: 'so the advice is to HEDGE', alert: 'so it raises an ALERT to watch', reject: 'so the advice is to STAY OUT for now' }[d.decision]
+  return `In plain English: after checking ${bits.join(', ')}, the agents think the ${d.instrument} ${lean}` +
+    `${split != null ? ` (${Math.round(split * 100)}% of the argument weight is bullish vs ${Math.round((1 - split) * 100)}% bearish)` : ''}` +
+    `. They're ${Math.round(d.confidence * 100)}% sure, ${advice}.`
+}
+
+function uniqPaths(xs: OracleRun['exposures']) {
+  const seen = new Set<string>()
+  return xs.filter((x) => { const k = x.path.join('>'); if (seen.has(k)) return false; seen.add(k); return true })
 }
 
 function whatToDo(d: NonNullable<OracleRun['decision']>): string {

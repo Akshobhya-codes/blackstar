@@ -405,3 +405,33 @@ table.t td { padding: 2px 6px; }
 .tk { padding: 0 2px; }
 .tk-s { font-weight: 800; }
 @media (max-width: 1400px) { .doss-g { grid-template-columns: 1fr; grid-template-rows: none; grid-auto-rows: minmax(320px, auto); grid-template-areas: "call" "sat" "src" "mkt" "agt" "chain"; overflow: auto; } }
+
+.dchart { height: 200px; position: relative; overflow: hidden; border-bottom: 1px solid var(--line2); }
+.dchart .spark { height: 150px; }
+.dp-sat .orb { display: flex; flex-direction: column-reverse; height: auto; }
+.dp-sat .orb-l { border-right: none; border-top: 1px solid var(--line2); }
+.dp-sat .img-pair { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.dimmer { color: var(--dimmer); }
+
+/* ---------- assistant chat ---------- */
+.chat-fab { position: fixed; right: 18px; bottom: 30px; z-index: 100; background: var(--fkey); color: #000; font-weight: 800; border: none; padding: 9px 16px; font-size: 12px; box-shadow: 0 4px 18px rgba(255, 212, 0, .35); }
+.chat-fab:hover:not(:disabled) { background: #fff; color: #000; }
+.chat { position: fixed; right: 18px; bottom: 30px; z-index: 100; width: 420px; height: 520px; display: flex; flex-direction: column; background: #050505; border: 1px solid var(--amber); box-shadow: 0 8px 40px rgba(0,0,0,.8); }
+.chat-h { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; background: var(--hdr); color: var(--amber); font-weight: 800; letter-spacing: .06em; }
+.chat-h .fk { background: var(--fkey); color: #000; padding: 0 5px; }
+.chat-b { flex: 1; overflow: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+.chat-hello { color: #ddd; line-height: 1.5; font-size: 12px; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.chips button { text-transform: none; letter-spacing: 0; background: #111; border-color: #444; color: var(--amber); font-size: 11px; }
+.cm { max-width: 92%; padding: 6px 9px; font-size: 12px; line-height: 1.5; white-space: pre-wrap; }
+.cm.user { align-self: flex-end; background: #2a1c00; color: #fff; border: 1px solid #5a3a0a; }
+.cm.assistant { align-self: flex-start; background: #0c1626; color: #f0f0f0; border: 1px solid #1d3e70; }
+.cm.err { border-color: var(--down); color: #ffb3b3; }
+.cm-a { margin-top: 4px; }
+.chat-in { display: flex; gap: 4px; padding: 6px; border-top: 1px solid var(--line2); }
+.chat-in input { flex: 1; height: 28px; text-transform: none; font-size: 12px; }
+.chat-in .go { height: 28px; }
+
+.hint { color: #9aa7b8; font-weight: 400; letter-spacing: 0; text-transform: none; font-size: 10.5px; margin-left: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plain { padding: 7px 10px; background: #0c1626; color: #fff; font-size: 13px; line-height: 1.45; border-bottom: 1px solid #1d3e70; flex: none; }
+.call-metrics .lbl { cursor: help; border-bottom: 1px dotted #6a5a3a; align-self: flex-start; }
