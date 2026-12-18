@@ -28,8 +28,9 @@ function SceneImage({ scene, obs, label }: { scene: ImageryScene; obs: Satellite
         <svg viewBox={`0 0 ${dims.w} ${dims.h}`} preserveAspectRatio="none">
           {obs.measurements.map((m) => (
             <g key={m.tank_id}>
-              <circle cx={m.center_px[0]} cy={m.center_px[1]} r={m.radius_px} fill="none"
-                stroke={m.measurable ? '#3ddc97' : '#ffd166'} strokeWidth={Math.max(0.6, dims.w / 600)}
+              <circle cx={m.center_px[0]} cy={m.center_px[1]} r={m.radius_px}
+                fill={m.measurable ? 'rgba(34,224,122,0.28)' : 'rgba(255,225,77,0.18)'}
+                stroke={m.measurable ? '#22e07a' : '#ffe14d'} strokeWidth={Math.max(2, dims.w / 260)}
                 strokeDasharray={m.measurable ? undefined : '3 2'}>
                 <title>{`${m.tank_id} · Ø ${m.diameter_m} m · ${m.measurable ? `fill ${pct01(m.fill_fraction)} (inner ${m.inner_shadow_px}px / outer ${m.outer_shadow_px}px)` : `not measurable: ${m.reason ?? ''}`}`}</title>
               </circle>
@@ -101,7 +102,14 @@ export function OrbitalView({ asset }: { asset: GeoAsset | null }) {
 
   const obsFor = useMemo(() => {
     const m = new Map<string, SatelliteObservation>()
-    for (const o of orb.data?.observations ?? []) for (const s of o.scene_ids) if (!m.has(s)) m.set(s, o)
+    const obs = orb.data?.observations ?? []
+    for (const o of obs) for (const s of o.scene_ids) if (!m.has(s)) m.set(s, o)
+    // NAIP mosaics carry their own id; their measurements are linked by acquisition time.
+    for (const sc of orb.data?.scenes ?? []) {
+      if (m.has(sc.id)) continue
+      const o = obs.find((x) => x.observed_at === sc.acquired_at && x.measurements.length > 0)
+      if (o) m.set(sc.id, o)
+    }
     return m
   }, [orb.data])
 

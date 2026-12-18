@@ -44,6 +44,14 @@ async def seed_tracking():
                                  ("instrument", "NG", "Henry Hub natural gas"), ("instrument", "BTC", "Bitcoin"),
                                  ("region", "gulf_coast", "Gulf Coast (PADD 3)")]:
             db.put_tracked(TrackedItem(id=f"{kind}:{ref}", kind=kind, ref=ref, label=label))
+    # Runs left "running" by a previous process were interrupted: record that honestly.
+    for r in db.list_runs(200):
+        if r["status"] == "running":
+            run = db.get_run(r["id"])
+            if run:
+                run.status = "error"
+                run.errors.append("interrupted: API process restarted before the run finished")
+                db.put_run(run)
     # Warm the orbital cache for tracked storage assets so the first run doesn't wait on imagery.
     import asyncio
     async def _warm():
@@ -345,7 +353,18 @@ You can also operate the terminal by returning actions:
 Use ids exactly as listed in CONTEXT.registry. For a request to track something not in the registry, use kind
 "theme" with a short lowercase ref. Only act when the user asks you to do something.
 
-Return JSON: {"reply": "<markdown-light answer, <= 180 words unless asked for more>", "actions": [ ... ]}"""
+Talk about the FOCUSED item first. If it has no analysis yet, say so in one line and offer to run it.
+FORMAT the reply exactly like this (plain text, very scannable, <= 120 words unless asked for more):
+Bottom line: <one short sentence a beginner understands>
+
+- **<Short label>:** <one sentence>
+- **<Short label>:** <one sentence>
+- **<Short label>:** <one sentence>
+
+Next step: <one helpful suggestion>
+Use 2-4 bullets. Round numbers (e.g. "about 43%", "$77.73"). No tables, no headings, no long paragraphs.
+
+Return JSON: {"reply": "<the formatted text>", "actions": [ ... ]}"""
 
 
 def _chat_context(body: ChatIn) -> dict:
@@ -353,7 +372,10 @@ def _chat_context(body: ChatIn) -> dict:
     runs = db.list_runs(50)
     focus = next((t for t in tracked if t.id == body.focus_id), None)
     run = None
-    rid = body.run_id or next((r["id"] for r in runs if focus and r["focus"] in (focus.id, focus.ref)), None)
+    # Always describe the analysis of the item on screen (never a stale run from another item).
+    rid = next((r["id"] for r in runs if focus and r["focus"] in (focus.id, focus.ref) and r["decision"]), None)
+    if body.run_id and (not focus or any(r["id"] == body.run_id and r["focus"] in (focus.id, focus.ref) for r in runs)):
+        rid = body.run_id
     if rid:
         run = db.get_run(rid)
     ctx: dict = {

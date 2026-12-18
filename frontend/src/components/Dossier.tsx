@@ -20,6 +20,7 @@ export function Dossier(props: {
   news: Async<NewsResponse>
   events: BEvent[] | null
   orbitalAsset: GeoAsset | null
+  satReference?: boolean
   symbol: string | null
   onRun: () => void
 }) {
@@ -102,9 +103,11 @@ export function Dossier(props: {
 
         {/* ---------------- 3 SATELLITE ---------------- */}
         <section className="dp dp-sat">
-          <header><span className="fk">3</span> SATELLITE <span className="hint">{props.orbitalAsset ? `aerial photos of ${props.orbitalAsset.name}: green rings = tanks we measured, number = % full` : 'no oil-tank site in this item'}</span></header>
+          <header><span className="fk">3</span> SATELLITE <span className="hint">{props.satReference
+            ? `reference view: ${props.orbitalAsset?.name} (America's main oil storage hub); this item has no tank site of its own`
+            : `aerial photos of ${props.orbitalAsset?.name}: green rings = tanks we measured, number = % full`}</span></header>
           {props.orbitalAsset ? <div className="dp-scroll"><OrbitalView asset={props.orbitalAsset} /></div> : (
-            run?.observations.length ? <ObsList run={run} /> : <Empty>This focus has no tank farm or imaged site. Track an oil-storage asset (e.g. Cushing) to see per-tank satellite measurements.</Empty>
+            run?.observations.length ? <ObsList run={run} /> : <Empty>No satellite site available.</Empty>
           )}
         </section>
 

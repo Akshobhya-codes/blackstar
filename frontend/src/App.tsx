@@ -63,6 +63,10 @@ export default function App() {
   }, [tracked.data, focusId])
 
   const scope = useMemo(() => scopeOf(focus, registry.data), [focus, registry.data])
+  // Satellite view always has something to show: the focus's own tank site, else Cushing (US crude hub) as reference.
+  const cushing = useMemo(() => registry.data?.assets.find((a) => a.id === 'cushing_ok') ?? null, [registry.data])
+  const satAsset = scope.orbitalAsset ?? cushing
+  const satIsReference = !scope.orbitalAsset && !!cushing
   const instSet = useMemo(() => new Set(registry.data?.instruments.map((i) => i.symbol) ?? []), [registry.data])
 
   const events = useAsync(() => api.events(focus?.id), [focus?.id ?? 'all'], 120000)
@@ -250,14 +254,14 @@ export default function App() {
             <div className="ws-b">
               {registry.error && <div className="state err">REGISTRY · {registry.error}</div>}
               {view === 'DOSS' && (
-                <Dossier focus={focus} run={run} running={running} stages={stages} live={live} news={news}
-                  events={events.data?.events ?? null} orbitalAsset={scope.orbitalAsset} symbol={symbol} onRun={() => runOracle()} />
+                <Dossier focus={focus} run={run && focus && (run.focus === focus.id || run.focus === focus.ref) ? run : null} running={running} stages={stages} live={live} news={news}
+                  events={events.data?.events ?? null} orbitalAsset={satAsset} satReference={satIsReference} symbol={symbol} onRun={() => runOracle()} />
               )}
               {view === 'MAP' && (
                 <MapPanel registry={registry.data} events={mapEvents} focusStates={scope.states} focusAssets={scope.assets}
                   onAsset={onAsset} onEvent={onEvent} />
               )}
-              {view === 'ORB' && <OrbitalView asset={scope.orbitalAsset} />}
+              {view === 'ORB' && <OrbitalView asset={satAsset} />}
               {view === 'SHOCK' && <ShockView run={run} />}
               {view === 'AUD' && <AuditTrail run={run} />}
               {view === 'AGT' && <AgentDesk run={run} live={live} />}
@@ -298,7 +302,7 @@ export default function App() {
         <span className="grow" />
         <span className="dim">TYPE HELP &lt;GO&gt; FOR FUNCTIONS</span>
       </div>
-      <ChatBox focusId={focusId} runId={run?.id ?? null} view={view} onActions={onChatActions} />
+      <ChatBox focusId={focusId} runId={run && focus && (run.focus === focus.id || run.focus === focus.ref) ? run.id : null} view={view} onActions={onChatActions} />
       <div className="fbar">
         {TABS.map((t, i) => <button key={t} onClick={() => setView(t)}>F{i + 1} {t}</button>)}
         <button onClick={() => runOracle()} disabled={!focus || running}>▶ ORCL</button>

@@ -48,7 +48,7 @@ export function ChatBox(props: {
   return (
     <div className="chat">
       <div className="chat-h">
-        <span className="fk">AI</span> ASK BLACKSTAR <span className="dim tiny">· answers from what's on your screen</span>
+        <span className="fk">AI</span> ASK BLACKSTAR
         <span className="grow" />
         <button className="mini" onClick={() => setMsgs([])} title="clear">CLEAR</button>
         <button className="mini" onClick={() => setOpen(false)} title="minimize">▁</button>
@@ -62,7 +62,7 @@ export function ChatBox(props: {
         )}
         {msgs.map((m, i) => (
           <div key={i} className={`cm ${m.role} ${m.err ? 'err' : ''}`}>
-            <div className="cm-t">{m.content}</div>
+            <div className="cm-t">{m.role === 'assistant' && !m.err ? <Md text={m.content} /> : m.content}</div>
             {m.actions && m.actions.length > 0 && (
               <div className="cm-a">{m.actions.map((a, j) => <span key={j} className="tag up">✓ {describe(a)}</span>)}</div>
             )}
@@ -78,6 +78,27 @@ export function ChatBox(props: {
       </div>
     </div>
   )
+}
+
+/** Tiny, safe markdown: **bold**, "- " bullets, "Bottom line:" / "Next step:" callouts, paragraphs. */
+function inline(t: string) {
+  return t.split(/(\*\*[^*]+\*\*)/g).map((p, i) => p.startsWith('**') && p.endsWith('**') ? <b key={i}>{p.slice(2, -2)}</b> : p)
+}
+function Md({ text }: { text: string }) {
+  const blocks: JSX.Element[] = []
+  let list: string[] = []
+  const flush = () => { if (list.length) { blocks.push(<ul key={blocks.length}>{list.map((l, i) => <li key={i}>{inline(l)}</li>)}</ul>); list = [] } }
+  for (const raw of text.split('\n')) {
+    const line = raw.trim()
+    if (/^[-•*]\s+/.test(line)) { list.push(line.replace(/^[-•*]\s+/, '')); continue }
+    flush()
+    if (!line) continue
+    const m = line.match(/^\**(Bottom line|Next step|TL;DR)\**:\**\s*(.*)$/i)
+    if (m) blocks.push(<div key={blocks.length} className={m[1].toLowerCase().startsWith('next') ? 'md-next' : 'md-bl'}><span>{m[1]}</span>{inline(m[2])}</div>)
+    else blocks.push(<p key={blocks.length}>{inline(line)}</p>)
+  }
+  flush()
+  return <div className="md">{blocks}</div>
 }
 
 function describe(a: ChatAction): string {
