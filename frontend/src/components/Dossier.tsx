@@ -231,6 +231,7 @@ function SourceTable({ tab, run, news, events }: { tab: string; run: OracleRun |
       out.push({ t: e.occurred_at, kind: e.category === 'inventory_report' ? 'official' : 'physical', title: e.title, url: e.source.url, who: e.source.name, s: e.source, q: e.severity })
     }
     for (const m of run?.market ?? []) if (m.quote) out.push({ t: m.quote.source.fetched_at, kind: 'market', title: `${m.instrument} ${m.quote.price}`, url: m.quote.source.url, who: m.quote.source.name, s: m.quote.source })
+    for (const n of run?.graph.nodes ?? []) if (n.id.startsWith('venue:')) out.push({ t: n.ts, kind: 'market', title: n.label, url: n.sources[0]?.url, who: n.sources[0]?.name ?? n.produced_by, s: n.sources[0] })
     for (const n of run?.graph.nodes ?? []) if (n.produced_by.startsWith('mkt:')) out.push({ t: n.ts, kind: 'agent', title: `${n.label}: ${(n.detail ?? '').slice(0, 160)}`, who: n.produced_by.replace('mkt:', '') + ' (marketplace)', s: n.sources[0] })
     return out.sort((a, b) => (b.t ?? '').localeCompare(a.t ?? ''))
   }, [run, news, events])

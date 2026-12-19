@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type JSX } from 'react'
 import { api, type ChatAction } from '../lib/api'
 
 type Msg = { role: 'user' | 'assistant'; content: string; actions?: ChatAction[]; err?: boolean }

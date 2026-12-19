@@ -174,6 +174,7 @@ async def run_oracle(item: TrackedItem, requested_by: str = "terminal") -> Oracl
                       *([(f"exp:{m.instrument}:1", "priced_by")] if f"exp:{m.instrument}:1" in {n.id for n in g.nodes}
                         else [("focus", "scopes")]))
 
+        await _venue_checks(g, run, instrument, mk)
         if spread_task:
             res = await spread_task
             if res.get("ok"):
@@ -287,6 +288,43 @@ async def run_oracle(item: TrackedItem, requested_by: str = "terminal") -> Oracl
     publish({"type": "done", "run_id": run.id, "text": run.status})
     _ = focus_node
     return run
+
+
+async def _venue_checks(g, run, instrument, mk) -> None:
+    """Live prices from the execution venues (public market data): where the trade would actually fill."""
+    from ..execution.venues import VENUE_MAP, onex, riverbit
+    ref = mk.quote.price if mk and mk.quote else None
+    jobs = {}
+    if instrument in VENUE_MAP["onex"]:
+        jobs["onex"] = onex.ticker(VENUE_MAP["onex"][instrument])
+    if instrument in VENUE_MAP["riverbit"]:
+        jobs["riverbit"] = riverbit.mids()
+    if not jobs:
+        return
+    res = dict(zip(jobs, await asyncio.gather(*jobs.values(), return_exceptions=True)))
+    for vid, r in res.items():
+        if isinstance(r, Exception):
+            run.errors.append(f"venue/{vid}: {r}")
+            continue
+        if vid == "onex":
+            px, sym, src = r.price, r.symbol, r.source
+            extra = f" (bid {r.bid:g} / ask {r.ask:g})"
+        else:
+            sym = VENUE_MAP["riverbit"][instrument]
+            if sym not in r:
+                continue
+            px = r[sym]
+            src = SourceRef(provider="riverbit", name="Riverbit testnet (allMids)", url="https://pre-api.riverbit.io/info",
+                            fetched_at=utcnow(), mode="live", quality=0.8)
+            extra = ""
+        basis = (px / ref - 1) * 100 if ref else None
+        g.add(EvidenceNode(id=f"venue:{vid}", kind=EvidenceKind.market,
+                           label=f"{'1024EX' if vid == 'onex' else 'Riverbit'} {sym} {px:g}{extra}"
+                                 + (f" · {basis:+.2f}% vs reference {ref:g}" if basis is not None else ""),
+                           detail="Execution-venue price: where a staged order would fill (testnet). "
+                                  "A large gap vs the reference feed means the venue tracks a different contract or is thin.",
+                           produced_by=vid, sources=[src], data={"venue_price": px, "reference": ref, "basis_pct": basis}),
+              *([(f"mkt:{instrument}", "venue_priced_by")] if f"mkt:{instrument}" in {n.id for n in g.nodes} else [("focus", "scopes")]))
 
 
 async def _marketplace_gates(bus, g, instrument, direction, mk, risk, venue_id) -> dict:
